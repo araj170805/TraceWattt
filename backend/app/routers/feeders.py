@@ -1,30 +1,40 @@
-from fastapi import APIRouter, Query, HTTPException
-from typing import List, Optional, Any
+from typing import List, Optional
+from fastapi import APIRouter, Query
 
-from ..db import list_feeders, get_feeder_summary, get_feeder_losses
-from ..schemas import FeederOut, FeederSummaryOut
+from ..db import get_atc_overview, list_feeder_audit, get_feeder_monthly_series, get_feeder_ranking
+from ..schemas import FeederAuditRow
 
 router = APIRouter(prefix="/feeders", tags=["feeders"])
 
-@router.get("", response_model=List[FeederOut])
-def get_feeders():
-    return list_feeders()
 
-@router.get("/summary", response_model=List[FeederSummaryOut])
-def get_feeder_summaries(
-    transformer_id: Optional[str] = Query(None, description="Filter by transformer ID"),
-    feeder_id: Optional[str] = Query(None, description="Filter by feeder ID")
+@router.get("", response_model=List[FeederAuditRow])
+def get_feeders_audit(
+    month: Optional[str] = Query(None, description="Filter by billing month (YYYY-MM)"),
+    circle: Optional[str] = Query(None, description="Filter by Circle"),
+    loss_band: Optional[str] = Query(None, description="Filter by AT&C loss band"),
+    limit: int = Query(200, ge=1, le=2000),
+    offset: int = Query(0, ge=0),
 ):
-    return get_feeder_summary(transformer_id=transformer_id, feeder_id=feeder_id)
+    return list_feeder_audit(month=month, circle=circle, loss_band=loss_band, limit=limit, offset=offset)
 
-@router.get("/{feeder_id}", response_model=FeederOut)
-def get_single_feeder(feeder_id: str):
-    feeders = list_feeders()
-    for f in feeders:
-        if f["id"] == feeder_id or f.get("feeder_id") == feeder_id:
-            return f
-    raise HTTPException(status_code=404, detail="Feeder not found")
 
-@router.get("/{feeder_id}/losses")
-def get_feeder_losses_route(feeder_id: str):
-    return get_feeder_losses(feeder_id)
+@router.get("/overview")
+def feeders_overview(
+    month: Optional[str] = Query(None),
+    circle: Optional[str] = Query(None),
+):
+    return get_atc_overview(month=month, circle=circle)
+
+
+@router.get("/ranking")
+def feeders_ranking(
+    month: Optional[str] = Query(None),
+    circle: Optional[str] = Query(None),
+    limit: int = Query(100, ge=1, le=1500),
+):
+    return get_feeder_ranking(month=month, circle=circle, limit=limit)
+
+
+@router.get("/{feeder_id}/monthly")
+def feeder_monthly_chart(feeder_id: str):
+    return get_feeder_monthly_series(feeder_id)

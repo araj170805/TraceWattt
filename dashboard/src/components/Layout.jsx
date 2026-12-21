@@ -1,50 +1,44 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { useResource } from "../hooks/useResource";
-import { api } from "../api/client";
+import { getActiveRole, setActiveRole } from "../api/client";
 import TraceWattLogo from "./TraceWattLogo";
+
 const groups = [
   [
-    "WORKSPACE",
+    "PS-3 ANALYTICS",
     [
-      ["", "Overview", "◫"],
-      ["consumers", "Consumers", "◉"],
-      ["cases", "Cases", "▤"],
-      ["feeders", "Feeders", "⑂"],
-      ["alerts", "Alerts", "◷"],
-      ["simulation", "Simulation", "⌁"],
-      ["evaluation", "Evaluation", "✓"],
+      ["", "AT&C Overview", "◫"],
+      ["feeders", "Feeder Audit & Ranking", "⑂"],
+      ["hotspots", "Geo Hotspots", "◉"],
+      ["cases", "Inspection Queue", "▤"],
     ],
   ],
   [
-    "DATA",
+    "ML & GOVERNANCE",
     [
-      ["consumption", "Consumption", "⌁"],
-      ["baselines", "Baselines", "≋"],
+      ["predict", "ML Predictions", "⌁"],
+      ["evaluation", "Model Evaluation", "✓"],
+      ["quality", "Data Quality", "⚠"],
     ],
   ],
 ];
-export default function Layout({ alerts = [], clearAlerts }) {
-  const [open, setOpen] = useState(false),
-    [dark, setDark] = useState(() => localStorage.getItem("theme") !== "light");
+
+export default function Layout() {
+  const [open, setOpen] = useState(false);
+  const [dark, setDark] = useState(() => localStorage.getItem("theme") !== "light");
+  const [role, setRole] = useState(() => getActiveRole());
   const location = useLocation();
-  const alertsResource = useResource(api.alerts, 5000);
-  const alertsList = Array.isArray(alertsResource.data) ? alertsResource.data : (Array.isArray(alerts) ? alerts : []);
-  const unreadAlertsCount = alertsList.filter((a) => !a.is_read).length;
-  const displayAlertCount = unreadAlertsCount;
 
-  useEffect(() => {
-    function handleAlertUpdate() {
-      alertsResource.refresh();
-    }
-    window.addEventListener("tracewatt-alert-updated", handleAlertUpdate);
-    return () => window.removeEventListener("tracewatt-alert-updated", handleAlertUpdate);
-  }, [alertsResource]);
-
-  function theme() {
+  function toggleTheme() {
     setDark(!dark);
     localStorage.setItem("theme", dark ? "light" : "dark");
   }
+
+  function handleRoleChange(nextRole) {
+    setRole(nextRole);
+    setActiveRole(nextRole);
+  }
+
   return (
     <div className={`app ${dark ? "dark-theme" : ""}`}>
       <a className="skip" href="#content">
@@ -55,7 +49,7 @@ export default function Layout({ alerts = [], clearAlerts }) {
           <TraceWattLogo variant="full" size="md" theme={dark ? "dark" : "light"} />
         </Link>
         <div className="workspace-label">
-          UTILITY OPERATIONS <span>↗</span>
+          PS-3 AT&amp;C &amp; ENFORCEMENT <span>↗</span>
         </div>
         {groups.map(([name, items]) => (
           <div className="nav-group" key={name}>
@@ -69,27 +63,12 @@ export default function Layout({ alerts = [], clearAlerts }) {
               >
                 <i aria-hidden="true">{icon}</i>
                 {title}
-                {title === "Simulation" && <small>LIVE</small>}
-                {title === "Alerts" && displayAlertCount > 0 && (
-                  <span
-                    className="badge warning alert-sidebar-badge"
-                    style={{
-                      marginLeft: "auto",
-                      padding: "1px 6px",
-                      fontSize: "0.72rem",
-                      borderRadius: "10px",
-                      fontWeight: 600,
-                    }}
-                  >
-                    {displayAlertCount}
-                  </span>
-                )}
               </NavLink>
             ))}
           </div>
         ))}
         <div className="sidebar-bottom">
-          <span className="dot" /> Evidence before action
+          <span className="dot" /> Human verification before enforcement
           <Link to="/">About TraceWatt ↗</Link>
         </div>
       </aside>
@@ -111,50 +90,45 @@ export default function Layout({ alerts = [], clearAlerts }) {
             >
               ☰
             </button>
-            <span>Mission Console</span>
+            <span>PS-3 Console</span>
             <span className="muted">
               {" "}
               / {location.pathname.split("/")[2] || "Overview"}
             </span>
           </div>
-          <div className="actions">
-            {displayAlertCount > 0 && (
-              <NavLink
-                to="/console/alerts"
-                className="topbar-alerts-btn"
+          <div className="actions" style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+            <label style={{ fontSize: "0.8rem", display: "flex", alignItems: "center", gap: "0.35rem" }}>
+              <span>Role:</span>
+              <select
+                value={role}
+                onChange={(e) => handleRoleChange(e.target.value)}
+                aria-label="Active operational role"
                 style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "0.35rem",
-                  textDecoration: "none",
-                  marginRight: "0.5rem",
-                  padding: "4px 8px",
+                  padding: "3px 8px",
                   borderRadius: "6px",
-                  fontSize: "0.82rem",
-                  color: "inherit",
                   border: "1px solid var(--border)",
-                  background: "var(--card-bg, rgba(255,255,255,0.05))",
+                  background: "var(--surface)",
+                  color: "inherit",
                 }}
-                title={`${displayAlertCount} Active Alerts`}
               >
-                <span aria-hidden="true">🔔</span>
-                <span style={{ fontWeight: 600 }}>{displayAlertCount}</span>
-              </NavLink>
-            )}
+                <option value="inspector">inspector</option>
+                <option value="supervisor">supervisor</option>
+              </select>
+            </label>
             <button
               aria-label={dark ? "Use light appearance" : "Use dark appearance"}
-              onClick={theme}
+              onClick={toggleTheme}
             >
               {dark ? "☀" : "◐"}
             </button>
           </div>
         </header>
         <main id="content" className="content">
-          <Outlet context={{ alerts, clearAlerts }} />
+          <Outlet context={{ role }} />
         </main>
         <div className="console-footer">
-          TRACEWATT / OPERATIONS WORKSPACE
-          <span>Live records · polling pauses in background</span>
+          TRACEWATT PS-3 / ODISHA ENERGY INNOVATION HACKATHON 2027
+          <span>Zero synthetic data · Masked consumer IDs</span>
         </div>
       </div>
     </div>
