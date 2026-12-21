@@ -1,7 +1,5 @@
-import { lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
 import TraceWattLogo from "../components/TraceWattLogo";
-const GridScene = lazy(() => import("../components/GridScene"));
 
 export default function Landing() {
   return (
@@ -49,9 +47,12 @@ export default function Landing() {
               <span>POWER GRID INVESTIGATION</span>
               <span className="badge">LIVE MONITORING</span>
             </div>
-            <Suspense fallback={<div className="scene" />}>
-              <GridScene conceptual />
-            </Suspense>
+            <div className="scene" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "2rem" }}>
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontSize: "1.1rem", fontWeight: 600 }}>AT&amp;C Loss &amp; Enforcement Intelligence</div>
+                <div className="muted" style={{ marginTop: "0.5rem" }}>Feeder Audit · 4-Level Geo Hotspots · Human Verification Gate</div>
+              </div>
+            </div>
             <div className="visual-bottom" style={{ display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'stretch' }}>
                <div style={{display:'flex', justifyContent:'space-between', color: '#FFCC00'}}>
                  <span>Unusual consumption detected</span>

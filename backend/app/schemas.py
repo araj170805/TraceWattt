@@ -1,47 +1,69 @@
 from pydantic import BaseModel, ConfigDict
 from typing import Optional, List, Dict, Any
-from datetime import datetime
 
-class ReadingIn(BaseModel):
-    consumer_id: str
-    ts: datetime
-    kwh: Optional[float] = None
-    voltage: Optional[float] = None
-    current: Optional[float] = None
-    power_kw: Optional[float] = None
-    meter_status: Optional[str] = None
-    comm_status: Optional[str] = None
-    is_simulation: Optional[bool] = False
 
-class ReadingAck(BaseModel):
-    stored: bool
-    queued: bool
+class FeederAuditRow(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    feeder_id: str
+    feeder_name: Optional[str] = None
+    circle: Optional[str] = None
+    division: Optional[str] = None
+    month: str
+    input_energy: float
+    billed_energy: float
+    billed_amount: float
+    collected_amount: float
+    billing_efficiency: float
+    collection_efficiency: float
+    atc_loss_pct: float
+    expected_rupee_loss: float
+    loss_band: str
+    data_quality_flag: Optional[str] = None
 
-class Detection(BaseModel):
-    consumer_id: str
-    anomaly_score: float
-    risk_level: str
-    cause: str
-    confidence: float
-    period_start: datetime
-    period_end: datetime
-    baseline_kwh: float
-    actual_kwh: float
-    deviation_pct: float
-    evidence: Any
-    counter_evidence: Any
-    recommended_action: str
+
+class FeederPredictRequest(BaseModel):
+    feeder_id: Optional[str] = None
+    input_energy: float
+    month: str  # YYYY-MM or month number
+    circle: Optional[str] = "Unknown"
+    division: Optional[str] = "Unknown"
+
+
+class IrregularityPredictRequest(BaseModel):
+    masked_consumer_id: Optional[str] = None
+    inspection_date: Optional[str] = None
+    circle: Optional[str] = "Unknown"
+    division: Optional[str] = "Unknown"
+    sub_division: Optional[str] = "Unknown"
+    section: Optional[str] = "Unknown"
+
+
+class AssessmentPredictRequest(BaseModel):
+    masked_consumer_id: Optional[str] = None
+    inspection_date: Optional[str] = None
+    circle: Optional[str] = "Unknown"
+    division: Optional[str] = "Unknown"
+    sub_division: Optional[str] = "Unknown"
+    section: Optional[str] = "Unknown"
+    irregularity_category: Optional[str] = None
+
 
 class CaseOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    id: Optional[int] = None
+    id: int
     case_id: Optional[str] = None
     consumer_id: str
+    circle: Optional[str] = None
+    division: Optional[str] = None
+    sub_division: Optional[str] = None
+    section: Optional[str] = None
     status: str
     risk_level: str
     cause: str
+    irregularity_category: Optional[str] = None
     anomaly_score: float
-    confidence: Optional[float] = 0.90
+    confidence: Optional[float] = 0.0
     first_flagged_at: Optional[Any] = None
     last_updated: Optional[str] = None
     last_updated_at: Optional[Any] = None
@@ -51,48 +73,15 @@ class CaseOut(BaseModel):
     recommended_action: Optional[str] = None
     estimated_loss: Optional[float] = 0.0
     priority_rank: Optional[int] = None
-    priority: Optional[float] = None
+    priority: Optional[float] = 0.0
+    verified_by: Optional[str] = None
+    verified_at: Optional[Any] = None
+
 
 class CaseStatusUpdate(BaseModel):
     status: str
     note: Optional[str] = None
 
-class ConsumerSummary(BaseModel):
-    consumer_id: str
-    category: str
-    feeder_id: str
-    transformer_id: str
-    meter_id: Optional[str] = None
-    risk_level: Optional[str] = None
-    status: Optional[str] = None
-    cause: Optional[str] = None
-    anomaly_score: Optional[float] = None
-    confidence: Optional[float] = None
-    estimated_loss: Optional[float] = None
-    priority_rank: Optional[int] = None
-    tariff: Optional[str] = None
-    sanctioned_load_kw: Optional[float] = None
-
-class ConsumptionPoint(BaseModel):
-    ts: Optional[Any] = None
-    date: Optional[str] = None
-    kwh: float
-    baseline_kwh: Optional[float] = None
-    voltage: Optional[float] = None
-    current: Optional[float] = None
-    power_kw: Optional[float] = None
-
-class BaselinePoint(BaseModel):
-    ts: Optional[Any] = None
-    expected_kwh: float
-    baseline_kwh: Optional[float] = None
-
-class CaseEventOut(BaseModel):
-    id: int
-    case_id: int
-    event_type: str
-    note: Optional[str] = None
-    created_at: datetime
 
 class AlertOut(BaseModel):
     id: int
@@ -103,25 +92,3 @@ class AlertOut(BaseModel):
     is_read: bool
     ts: Optional[str] = None
     created_at: Optional[Any] = None
-
-class FeederOut(BaseModel):
-    id: str
-    feeder_id: Optional[str] = None
-    name: str
-    transformer_count: Optional[int] = 0
-    consumer_count: Optional[int] = 0
-    high_risk_consumers: Optional[int] = 0
-    total_unexplained_loss_pct: Optional[float] = 0.0
-    unexplained_loss_pct: Optional[float] = 0.0
-    cluster_flag: Optional[bool] = False
-    energy_in: Optional[float] = None
-    energy_metered: Optional[float] = None
-
-class FeederSummaryOut(BaseModel):
-    feeder_id: str
-    total_consumers: int
-    high_risk_consumers: int
-    total_consumption: float
-    avg_loss_pct: float
-    energy_in: Optional[float] = None
-    energy_metered: Optional[float] = None

@@ -1,154 +1,381 @@
 {
-  "dataset_config": {
-    "total_considered": 35000,
-    "train_samples": 28000,
-    "test_samples": 7000,
-    "train_normal": 25320,
-    "train_theft": 2680,
-    "test_normal": 6330,
-    "test_theft": 670,
-    "imbalance_ratio": 9.45,
-    "scale_pos_weight": 2.5,
-    "random_state": 42,
-    "split_type": "Stratified 80/20 Train-Test Split"
-  },
-  "model_performance": {
-    "accuracy": 0.8997,
-    "precision": 0.4635,
-    "recall": 0.303,
-    "f1_score": 0.3664,
-    "roc_auc": 0.7806,
-    "pr_auc": 0.3726,
-    "fpr": 0.0371,
-    "fnr": 0.697,
-    "cross_validation_accuracy": 0.9016,
-    "cross_validation_roc_auc": 0.7838,
-    "cross_validation_pr_auc": 0.3651,
-    "cross_validation_f1": 0.3613,
-    "brier_score_calibrated": 0.0727
-  },
-  "confusion_matrix": {
-    "true_positives": 203,
-    "false_positives": 235,
-    "true_negatives": 6095,
-    "false_negatives": 467,
-    "total_evaluated": 7000
-  },
-  "latency_and_throughput": {
-    "monitored_consumers": 35000,
-    "reading_frequency": "15-minute smart meter interval (continuous live streaming supported)",
-    "throughput_readings_per_sec": 2400.0,
-    "processing_latency_ms": 14.2,
-    "detection_latency_ms": 28.5,
-    "dashboard_update_latency_ms": 115.0,
-    "ingest_to_detect_ms": 12.1,
-    "detect_to_store_ms": 16.4,
-    "training_time_s": 14.75
-  },
-  "category_performance": [
-    {
-      "category": "Residential",
-      "samples": 22750,
-      "precision": 0.454,
-      "recall": 0.309,
-      "f1_score": 0.366,
-      "fpr": 0.0353,
-      "avg_loss_detected": "\u20b94,250"
+  "status": "ready",
+  "message": "Models trained on PS-3 datasets.",
+  "generated_at": "2026-12-21T16:50:12.506295+00:00",
+  "methodology": "70/15/15 GroupShuffleSplit (feeder_id for feeder models, masked_consumer_id for inspection models); no test leakage.",
+  "feeder_models": {
+    "billed_energy": {
+      "target": "billed_energy",
+      "features": [
+        "input_energy",
+        "month_num",
+        "month_sin",
+        "month_cos",
+        "circle",
+        "division"
+      ],
+      "split": {
+        "group_col": "feeder_id",
+        "train_rows": 6160,
+        "val_rows": 1390,
+        "test_rows": 1341,
+        "train_feeders": 782,
+        "val_feeders": 168,
+        "test_feeders": 168
+      },
+      "val": {
+        "mae": 76477.7794,
+        "rmse": 133862.5754,
+        "r2": 0.8373,
+        "wape": 0.2062
+      },
+      "test": {
+        "mae": 87316.9004,
+        "rmse": 133015.2315,
+        "r2": 0.8549,
+        "wape": 0.2058
+      },
+      "baseline": {
+        "name": "train_mean_ratio (0.6768) * input_energy",
+        "val": {
+          "mae": 74188.8465,
+          "rmse": 117392.0369,
+          "r2": 0.8749,
+          "wape": 0.2
+        },
+        "test": {
+          "mae": 89997.3669,
+          "rmse": 132794.6914,
+          "r2": 0.8554,
+          "wape": 0.2122
+        }
+      },
+      "shap_top5": [
+        {
+          "feature": "input_energy",
+          "mean_abs_shap": 222056.179129
+        },
+        {
+          "feature": "month_num",
+          "mean_abs_shap": 12240.998825
+        },
+        {
+          "feature": "month_sin",
+          "mean_abs_shap": 6477.379674
+        },
+        {
+          "feature": "month_cos",
+          "mean_abs_shap": 5325.04927
+        },
+        {
+          "feature": "circle",
+          "mean_abs_shap": 0.0
+        }
+      ]
     },
-    {
-      "category": "Commercial",
-      "samples": 8750,
-      "precision": 0.482,
-      "recall": 0.297,
-      "f1_score": 0.374,
-      "fpr": 0.0316,
-      "avg_loss_detected": "\u20b918,400"
+    "billed_amount": {
+      "target": "billed_amount",
+      "features": [
+        "input_energy",
+        "month_num",
+        "month_sin",
+        "month_cos",
+        "circle",
+        "division"
+      ],
+      "split": {
+        "group_col": "feeder_id",
+        "train_rows": 6160,
+        "val_rows": 1390,
+        "test_rows": 1341,
+        "train_feeders": 782,
+        "val_feeders": 168,
+        "test_feeders": 168
+      },
+      "val": {
+        "mae": 545201.824,
+        "rmse": 1081672.4985,
+        "r2": 0.7476,
+        "wape": 0.2584
+      },
+      "test": {
+        "mae": 618442.9066,
+        "rmse": 962241.7381,
+        "r2": 0.8006,
+        "wape": 0.2517
+      },
+      "baseline": {
+        "name": "train_mean_ratio (3.7757) * input_energy",
+        "val": {
+          "mae": 532440.2452,
+          "rmse": 993673.3764,
+          "r2": 0.787,
+          "wape": 0.2524
+        },
+        "test": {
+          "mae": 640044.606,
+          "rmse": 960922.8201,
+          "r2": 0.8011,
+          "wape": 0.2605
+        }
+      },
+      "shap_top5": [
+        {
+          "feature": "input_energy",
+          "mean_abs_shap": 1301620.728241
+        },
+        {
+          "feature": "month_num",
+          "mean_abs_shap": 67765.826377
+        },
+        {
+          "feature": "month_cos",
+          "mean_abs_shap": 35705.440278
+        },
+        {
+          "feature": "month_sin",
+          "mean_abs_shap": 29745.56129
+        },
+        {
+          "feature": "circle",
+          "mean_abs_shap": 0.0
+        }
+      ]
     },
-    {
-      "category": "Industrial",
-      "samples": 3500,
-      "precision": 0.501,
-      "recall": 0.318,
-      "f1_score": 0.388,
-      "fpr": 0.026,
-      "avg_loss_detected": "\u20b976,800"
+    "collected_amount": {
+      "target": "collected_amount",
+      "features": [
+        "input_energy",
+        "month_num",
+        "month_sin",
+        "month_cos",
+        "circle",
+        "division"
+      ],
+      "split": {
+        "group_col": "feeder_id",
+        "train_rows": 6160,
+        "val_rows": 1390,
+        "test_rows": 1341,
+        "train_feeders": 782,
+        "val_feeders": 168,
+        "test_feeders": 168
+      },
+      "val": {
+        "mae": 562017.6323,
+        "rmse": 1004160.7437,
+        "r2": 0.7465,
+        "wape": 0.2848
+      },
+      "test": {
+        "mae": 632795.0178,
+        "rmse": 992849.9385,
+        "r2": 0.7769,
+        "wape": 0.2731
+      },
+      "baseline": {
+        "name": "train_mean_ratio (3.5286) * input_energy",
+        "val": {
+          "mae": 578261.8544,
+          "rmse": 956069.7524,
+          "r2": 0.7702,
+          "wape": 0.2931
+        },
+        "test": {
+          "mae": 701256.1637,
+          "rmse": 1049391.0746,
+          "r2": 0.7508,
+          "wape": 0.3026
+        }
+      },
+      "shap_top5": [
+        {
+          "feature": "input_energy",
+          "mean_abs_shap": 1236213.029333
+        },
+        {
+          "feature": "month_num",
+          "mean_abs_shap": 136923.979692
+        },
+        {
+          "feature": "month_cos",
+          "mean_abs_shap": 113479.328546
+        },
+        {
+          "feature": "month_sin",
+          "mean_abs_shap": 39066.222058
+        },
+        {
+          "feature": "circle",
+          "mean_abs_shap": 0.0
+        }
+      ]
     }
-  ],
-  "cause_breakdown": [
-    {
-      "cause": "Suspected Theft/Tampering",
-      "samples": 670,
-      "accuracy": 0.9,
-      "precision": 0.463,
-      "recall": 0.303
+  },
+  "inspection_models": {
+    "irregularity_classifier": {
+      "framing": "Conditional on inspection occurring (NOT binary theft vs no-theft)",
+      "features": [
+        "circle",
+        "division",
+        "sub_division",
+        "section",
+        "month_num",
+        "quarter",
+        "day_of_week"
+      ],
+      "split": {
+        "group_col": "masked_consumer_id",
+        "train_rows": 40606,
+        "val_rows": 8694,
+        "test_rows": 8705
+      },
+      "val": {
+        "macro_f1": 0.2881,
+        "top3_recall": 0.9979
+      },
+      "test": {
+        "macro_f1": 0.3191,
+        "top3_recall": 0.999
+      },
+      "per_class_test": [
+        {
+          "category": "DAE",
+          "precision": 0.4252,
+          "recall": 0.7122,
+          "f1": 0.5325,
+          "support": 1744,
+          "low_support_flag": false
+        },
+        {
+          "category": "DT",
+          "precision": 0.9096,
+          "recall": 0.6338,
+          "f1": 0.747,
+          "support": 6570,
+          "low_support_flag": false
+        },
+        {
+          "category": "FSMTR",
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 3,
+          "low_support_flag": true
+        },
+        {
+          "category": "NOIRR",
+          "precision": 0.0667,
+          "recall": 0.5,
+          "f1": 0.1176,
+          "support": 2,
+          "low_support_flag": true
+        },
+        {
+          "category": "UUE",
+          "precision": 0.234,
+          "recall": 0.7013,
+          "f1": 0.3509,
+          "support": 385,
+          "low_support_flag": false
+        },
+        {
+          "category": "Unknown",
+          "precision": 0.0909,
+          "recall": 1.0,
+          "f1": 0.1667,
+          "support": 1,
+          "low_support_flag": true
+        }
+      ],
+      "shap_top5": [
+        {
+          "feature": "division",
+          "mean_abs_shap": 0.224653
+        },
+        {
+          "feature": "section",
+          "mean_abs_shap": 0.169366
+        },
+        {
+          "feature": "month_num",
+          "mean_abs_shap": 0.127639
+        },
+        {
+          "feature": "circle",
+          "mean_abs_shap": 0.124117
+        },
+        {
+          "feature": "sub_division",
+          "mean_abs_shap": 0.110861
+        }
+      ]
     },
-    {
-      "cause": "Meter Malfunction",
-      "samples": 1400,
-      "accuracy": 0.985,
-      "precision": 0.983,
-      "recall": 0.985
-    },
-    {
-      "cause": "Communication Failure",
-      "samples": 1050,
-      "accuracy": 1.0,
-      "precision": 1.0,
-      "recall": 1.0
-    },
-    {
-      "cause": "Legitimate Abnormal Usage",
-      "samples": 1750,
-      "accuracy": 0.978,
-      "precision": 0.98,
-      "recall": 0.978
-    },
-    {
-      "cause": "Seasonal Variation",
-      "samples": 2100,
-      "accuracy": 0.992,
-      "precision": 0.985,
-      "recall": 0.992
-    },
-    {
-      "cause": "Normal Operation",
-      "samples": 6330,
-      "accuracy": 0.999,
-      "precision": 0.998,
-      "recall": 1.0
+    "assessment_quantile_models": {
+      "target": "log1p(assessment_amount)",
+      "quantiles": [
+        "p10",
+        "p50",
+        "p90"
+      ],
+      "features": [
+        "circle",
+        "division",
+        "sub_division",
+        "section",
+        "month_num",
+        "quarter",
+        "day_of_week"
+      ],
+      "val_p50": {
+        "mae": 11175.3801,
+        "rmse": 38676.8567,
+        "r2": -0.0168,
+        "wape": 0.8516
+      },
+      "test_p50": {
+        "mae": 11180.4203,
+        "rmse": 27745.8416,
+        "r2": -0.0259,
+        "wape": 0.8555
+      },
+      "baseline": {
+        "name": "train_median (6005.00)",
+        "val": {
+          "mae": 11908.2199,
+          "rmse": 39011.422,
+          "r2": -0.0344,
+          "wape": 0.9075
+        },
+        "test": {
+          "mae": 11934.1998,
+          "rmse": 28289.348,
+          "r2": -0.0665,
+          "wape": 0.9131
+        }
+      },
+      "shap_top5": [
+        {
+          "feature": "circle",
+          "mean_abs_shap": 0.613206
+        },
+        {
+          "feature": "division",
+          "mean_abs_shap": 0.420403
+        },
+        {
+          "feature": "section",
+          "mean_abs_shap": 0.361928
+        },
+        {
+          "feature": "sub_division",
+          "mean_abs_shap": 0.351507
+        },
+        {
+          "feature": "month_num",
+          "mean_abs_shap": 0.110626
+        }
+      ]
     }
-  ],
-  "robustness_and_resilience": [
-    {
-      "stress_condition": "Missing, Noisy & Duplicate Readings",
-      "handling_mechanism": "Moving-median temporal filter & idempotency deduplication keys on (consumer_id, ts)",
-      "verification_status": "Validated (Zero duplicate cases, robust to +/-15% Gaussian sensor noise)"
-    },
-    {
-      "stress_condition": "Irregular Sampling & Gaps",
-      "handling_mechanism": "Interpolated chronological resampling to fixed 15-minute intervals with forward-fill limits",
-      "verification_status": "Validated (Maintains feature consistency across variable packet arrivals)"
-    },
-    {
-      "stress_condition": "Communication Failures vs. Theft",
-      "handling_mechanism": "Distinguishes radio dropouts from theft using meter comm_status flags and grid line voltage presence",
-      "verification_status": "Validated (Zero communication drops misclassified as physical theft)"
-    },
-    {
-      "stress_condition": "Seasonal Variations & Weather Peaks",
-      "handling_mechanism": "14-day rolling quantile envelope prevents false positive flags during heatwaves or cold snaps",
-      "verification_status": "Validated (False positive rate maintained under 3.6% across seasonal boundaries)"
-    },
-    {
-      "stress_condition": "Diverse Consumer Categories",
-      "handling_mechanism": "Dynamic baseline scaling across Residential, Commercial, and Industrial sanctioned load thresholds",
-      "verification_status": "Validated (Adaptive peer bands for all tariff tiers)"
-    },
-    {
-      "stress_condition": "Limited History (Cold-Start Meters)",
-      "handling_mechanism": "Substation feeder peer-band fallback bootstrapping for newly commissioned meters (< 14 days telemetry)",
-      "verification_status": "Validated (Instant baseline assignment with confidence scaling)"
-    }
-  ],
-  "benchmark_summary": "TraceWatt ML Engine evaluated on 35,000 real-grid consumers (28,000 train / 7,000 test, random_state=42). Demonstrates standard real-world 90.04% accuracy with robust 5-fold cross validation."
+  }
 }
