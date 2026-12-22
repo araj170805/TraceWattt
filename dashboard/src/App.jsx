@@ -42,7 +42,7 @@ export default function App() {
             element={
               <div className="empty">
                 <h1>Page not found</h1>
-                <a href="/console">Return to PS-3 Console →</a>
+                <a href="/console">Return to Mission Console →</a>
               </div>
             }
           />

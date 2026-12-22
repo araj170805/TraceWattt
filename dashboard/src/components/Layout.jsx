@@ -3,9 +3,19 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { getActiveRole, setActiveRole } from "../api/client";
 import TraceWattLogo from "./TraceWattLogo";
 
+const ROUTE_TITLES = {
+  "": "AT&C Overview",
+  feeders: "Feeder Audit & Ranking",
+  hotspots: "Geo Hotspots",
+  cases: "Inspection Queue",
+  predict: "ML Predictions",
+  evaluation: "Model Evaluation",
+  quality: "Data Quality",
+};
+
 const groups = [
   [
-    "PS-3 ANALYTICS",
+    "ANALYTICS",
     [
       ["", "AT&C Overview", "◫"],
       ["feeders", "Feeder Audit & Ranking", "⑂"],
@@ -49,7 +59,7 @@ export default function Layout() {
           <TraceWattLogo variant="full" size="md" theme={dark ? "dark" : "light"} />
         </Link>
         <div className="workspace-label">
-          PS-3 AT&amp;C &amp; ENFORCEMENT <span>↗</span>
+          AT&amp;C &amp; ENFORCEMENT <span>↗</span>
         </div>
         {groups.map(([name, items]) => (
           <div className="nav-group" key={name}>
@@ -90,10 +100,10 @@ export default function Layout() {
             >
               ☰
             </button>
-            <span>PS-3 Console</span>
+            <span>Mission Console</span>
             <span className="muted">
               {" "}
-              / {location.pathname.split("/")[2] || "Overview"}
+              / {ROUTE_TITLES[location.pathname.split("/")[2] || ""] || "AT&C Overview"}
             </span>
           </div>
           <div className="actions" style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
@@ -127,7 +137,7 @@ export default function Layout() {
           <Outlet context={{ role }} />
         </main>
         <div className="console-footer">
-          TRACEWATT PS-3 / ODISHA ENERGY INNOVATION HACKATHON 2027
+          TRACEWATT / UTILITY OPERATIONS WORKSPACE
           <span>Zero synthetic data · Masked consumer IDs</span>
         </div>
       </div>

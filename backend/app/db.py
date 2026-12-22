@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any
-from sqlalchemy import create_engine, func
+from sqlalchemy import create_engine, func, case as sa_case
 from sqlalchemy.orm import sessionmaker
 
 from .config import DATABASE_URL
@@ -260,7 +260,17 @@ def get_hotspots_drilldown(
             level = "section"
             group_col = EnforcementInspection.section
 
-        rows = q.all()
+        rows = (
+            q.with_entities(
+                group_col.label("geo_name"),
+                EnforcementInspection.irregularity_category.label("cat"),
+                func.count(EnforcementInspection.id).label("cnt"),
+                func.sum(func.coalesce(EnforcementInspection.assessment_amount, 0.0)).label("total_amt"),
+                func.sum(sa_case((EnforcementInspection.is_no_irregularity == True, 1), else_=0)).label("no_irreg"),
+            )
+            .group_by(group_col, EnforcementInspection.irregularity_category)
+            .all()
+        )
         if not rows:
             return {
                 "level": level,
@@ -271,8 +281,14 @@ def get_hotspots_drilldown(
             }
 
         grouped: Dict[str, Dict[str, Any]] = {}
-        for r in rows:
-            key = getattr(r, level) or "Unknown"
+        total_inspections = 0
+        for row in rows:
+            key = row.geo_name or "Unknown"
+            cat = row.cat or "Unknown"
+            cnt = int(row.cnt or 0)
+            amt = float(row.total_amt or 0.0)
+            no_irreg = int(row.no_irreg or 0)
+            total_inspections += cnt
             bucket = grouped.setdefault(key, {
                 "name": key,
                 "level": level,
@@ -281,12 +297,10 @@ def get_hotspots_drilldown(
                 "no_irregularity_count": 0,
                 "categories": {},
             })
-            bucket["inspection_count"] += 1
-            bucket["total_assessment"] += float(r.assessment_amount or 0.0)
-            if r.is_no_irregularity:
-                bucket["no_irregularity_count"] += 1
-            cat = r.irregularity_category or "Unknown"
-            bucket["categories"][cat] = bucket["categories"].get(cat, 0) + 1
+            bucket["inspection_count"] += cnt
+            bucket["total_assessment"] += amt
+            bucket["no_irregularity_count"] += no_irreg
+            bucket["categories"][cat] = bucket["categories"].get(cat, 0) + cnt
 
         items = []
         for name, b in grouped.items():
@@ -310,7 +324,7 @@ def get_hotspots_drilldown(
         return {
             "level": level,
             "filters": {"circle": circle, "division": division, "sub_division": sub_division},
-            "total_inspections": len(rows),
+            "total_inspections": total_inspections,
             "total_assessment": round(sum(x["total_assessment"] for x in items), 2),
             "items": items,
         }
