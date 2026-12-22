@@ -206,21 +206,21 @@ export default function Landing() {
              <p>Try a situation and see how the system handles different scenarios.</p>
            </div>
            <div className="scenario-cards">
-             <Link to="/console/simulation" className="scenario-card">
-               <h4>NORMAL</h4>
-               <p>Scenario → New reading → Expected behavior → Logged</p>
+             <Link to="/console" className="scenario-card">
+               <h4>AT&amp;C OVERVIEW</h4>
+               <p>Input energy → Billed energy → Collection efficiency → Feeder loss %</p>
              </Link>
-             <Link to="/console/simulation" className="scenario-card">
-               <h4>THEFT / TAMPERING</h4>
-               <p>Scenario → New reading → Unusual behavior → Investigation case</p>
+             <Link to="/console/feeders" className="scenario-card">
+               <h4>FEEDER AUDIT &amp; RANKING</h4>
+               <p>Monthly balance per feeder → Expected ₹ loss → Priority ranking</p>
              </Link>
-             <Link to="/console/simulation" className="scenario-card">
-               <h4>METER ISSUE</h4>
-               <p>Scenario → New reading → Hardware anomaly → Maintenance flagged</p>
+             <Link to="/console/hotspots" className="scenario-card">
+               <h4>GEO HOTSPOTS</h4>
+               <p>Circle → Division → Sub-division → Section inspection drill-down</p>
              </Link>
-             <Link to="/console/simulation" className="scenario-card">
-               <h4>COMMUNICATION ISSUE</h4>
-               <p>Scenario → Missing reading → Network anomaly → Status updated</p>
+             <Link to="/console/predict" className="scenario-card">
+               <h4>SHAP ML PREDICTIONS</h4>
+               <p>Unseen feeder energy/revenue &amp; conditional irregularity + assessment</p>
              </Link>
            </div>
         </section>
@@ -250,7 +250,7 @@ export default function Landing() {
           <TraceWattLogo variant="full" size="md" theme="auto" />
         </Link>
         <span>Energy intelligence. Human judgment.</span>
-        <Link to="/console/health">System health ↗</Link>
+        <Link to="/console/evaluation">Model evaluation ↗</Link>
       </footer>
     </div>
   );

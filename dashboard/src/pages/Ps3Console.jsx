@@ -24,8 +24,23 @@ const STATUS_TRANSITIONS = {
   Dismissed: [],
 };
 
+const SUPERVISOR_ONLY_STATUSES = new Set(["Supervisor Approved", "Verified", "Dismissed"]);
+
 function fmtInr(v) {
   return `₹${Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}
+
+function ShapList({ items = [], valueKey = "shap_value" }) {
+  if (!items || !items.length) return <p className="muted">No SHAP drivers available.</p>;
+  return (
+    <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "13px" }}>
+      {items.map((d, idx) => (
+        <li key={`${d.feature}-${idx}`}>
+          <strong>{d.feature}</strong>: {Number(d[valueKey] ?? d.mean_abs_shap ?? d.importance ?? 0).toFixed(4)}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function OverviewPage() {
@@ -33,30 +48,28 @@ function OverviewPage() {
   const [circle, setCircle] = useState("All");
 
   const overviewRes = useResource(
-    useCallback(() => api.atcOverview({ month, circle }), [month, circle]),
+    useCallback((signal) => api.atcOverview({ month, circle }, signal), [month, circle]),
   );
   const rankingRes = useResource(
-    useCallback(() => api.feedersRanking({ month, circle, limit: 15 }), [month, circle]),
+    useCallback((signal) => api.feedersRanking({ month, circle, limit: 15 }, signal), [month, circle]),
   );
 
   return (
     <div className="stack">
       <PageHead
-        eyebrow="PS-3 AT&C COMMAND CENTER"
+        eyebrow="AT&C COMMAND CENTER"
         title="AT&C Loss & Feeder Energy Overview"
         description="Billing Efficiency = billed / input · Collection Efficiency = min(collected / billed, 1.0) · AT&C % = (1 - BE × CE) × 100"
       >
-        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-          <a className="btn" href={api.exportFeedersCsvUrl({ month, circle })}>
-            Export Audit CSV
-          </a>
-        </div>
+        <a className="button secondary" href={api.exportFeedersCsvUrl({ month, circle })}>
+          Export Audit CSV
+        </a>
       </PageHead>
 
       <Resource resource={overviewRes} allowEmpty>
         {(ov) => (
           <>
-            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginBottom: "1rem" }}>
+            <div className="ps3-filters">
               <label>
                 Month:{" "}
                 <select value={month} onChange={(e) => setMonth(e.target.value)}>
@@ -77,7 +90,7 @@ function OverviewPage() {
               </label>
             </div>
 
-            <div className="stats-grid">
+            <div className="stats">
               <Stat label="Active Feeders" value={ov.feeder_count} note={`${ov.record_count} monthly records`} />
               <Stat
                 label="Billing Efficiency"
@@ -87,7 +100,7 @@ function OverviewPage() {
               <Stat
                 label="Collection Efficiency"
                 value={`${(Number(ov.collection_efficiency || 0) * 100).toFixed(2)}%`}
-                note="Capped at 100% per PS-3 rule"
+                note="Capped at 100% statutory limit"
               />
               <Stat
                 label="AT&C Loss (%)"
@@ -145,12 +158,18 @@ function FeedersPage() {
   const [lossBand, setLossBand] = useState("All");
   const [selectedFeeder, setSelectedFeeder] = useState(null);
 
-  const overviewRes = useResource(useCallback(() => api.atcOverview(), []));
+  const overviewRes = useResource(useCallback((signal) => api.atcOverview({}, signal), []));
   const auditRes = useResource(
-    useCallback(() => api.feedersAudit({ month, circle, loss_band: lossBand, limit: 250 }), [month, circle, lossBand]),
+    useCallback(
+      (signal) => api.feedersAudit({ month, circle, loss_band: lossBand, limit: 250 }, signal),
+      [month, circle, lossBand],
+    ),
   );
   const seriesRes = useResource(
-    useCallback(() => (selectedFeeder ? api.feederMonthly(selectedFeeder) : Promise.resolve([])), [selectedFeeder]),
+    useCallback(
+      (signal) => (selectedFeeder ? api.feederMonthly(selectedFeeder, signal) : Promise.resolve([])),
+      [selectedFeeder],
+    ),
   );
 
   return (
@@ -158,14 +177,14 @@ function FeedersPage() {
       <PageHead
         eyebrow="FEEDER ENERGY AUDIT"
         title="Feeder Audit Table & Monthly Trajectory"
-        description="Filterable by month, circle, and AT&C loss band. Click any feeder row to inspect its monthly chart."
+        description="Filterable by month, circle, and AT&C loss band. Select any feeder ID to inspect its monthly chart."
       >
-        <a className="btn" href={api.exportFeedersCsvUrl({ month, circle, loss_band: lossBand })}>
+        <a className="button secondary" href={api.exportFeedersCsvUrl({ month, circle, loss_band: lossBand })}>
           Download Audit CSV
         </a>
       </PageHead>
 
-      <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+      <div className="ps3-filters">
         <label>
           Month:{" "}
           <select value={month} onChange={(e) => setMonth(e.target.value)}>
@@ -191,7 +210,7 @@ function FeedersPage() {
             <option value="Critical (>=40%)">Critical (&gt;=40%)</option>
             <option value="High (25-40%)">High (25-40%)</option>
             <option value="Moderate (15-25%)">Moderate (15-25%)</option>
-            <option value="Low (<15%)">Low (&lt;15%)</option>
+            <option value="Low (&lt;15%)">Low (&lt;15%)</option>
           </select>
         </label>
       </div>
@@ -199,7 +218,7 @@ function FeedersPage() {
       {selectedFeeder && (
         <Panel
           title={`Monthly AT&C Chart: ${selectedFeeder}`}
-          aside={<button onClick={() => setSelectedFeeder(null)}>Close</button>}
+          aside={<button type="button" className="button secondary" onClick={() => setSelectedFeeder(null)}>Close</button>}
         >
           <Resource resource={seriesRes} empty="No monthly history for this feeder.">
             {(pts) => (
@@ -243,12 +262,16 @@ function FeedersPage() {
                 </thead>
                 <tbody>
                   {rows.map((r) => (
-                    <tr
-                      key={`${r.feeder_id}-${r.month}-${r.id}`}
-                      onClick={() => setSelectedFeeder(r.feeder_id)}
-                      style={{ cursor: "pointer" }}
-                    >
-                      <td><strong>{r.feeder_id}</strong></td>
+                    <tr key={`${r.feeder_id}-${r.month}-${r.id}`}>
+                      <td>
+                        <button
+                          type="button"
+                          className="row-btn"
+                          onClick={() => setSelectedFeeder(r.feeder_id)}
+                        >
+                          {r.feeder_id}
+                        </button>
+                      </td>
                       <td>{r.month}</td>
                       <td>{r.circle} / {r.division}</td>
                       <td>{r.input_energy.toLocaleString()}</td>
@@ -276,7 +299,10 @@ function HotspotsPage() {
   const [subDivision, setSubDivision] = useState(null);
 
   const hotspotRes = useResource(
-    useCallback(() => api.hotspots({ circle, division, sub_division: subDivision }), [circle, division, subDivision]),
+    useCallback(
+      (signal) => api.hotspots({ circle, division, sub_division: subDivision }, signal),
+      [circle, division, subDivision],
+    ),
   );
 
   function drillInto(level, name) {
@@ -300,20 +326,20 @@ function HotspotsPage() {
         description="Disconnected from feeder_energy_monthly. Shows inspection counts, irregularity category share, and total assessment."
       />
 
-      <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
-        <button onClick={() => { setCircle(null); setDivision(null); setSubDivision(null); }}>
+      <div className="ps3-filters">
+        <button type="button" className="button secondary" onClick={() => { setCircle(null); setDivision(null); setSubDivision(null); }}>
           All Circles
         </button>
         {circle && (
           <>
             <span>→</span>
-            <button onClick={() => { setDivision(null); setSubDivision(null); }}>{circle}</button>
+            <button type="button" className="button secondary" onClick={() => { setDivision(null); setSubDivision(null); }}>{circle}</button>
           </>
         )}
         {division && (
           <>
             <span>→</span>
-            <button onClick={() => setSubDivision(null)}>{division}</button>
+            <button type="button" className="button secondary" onClick={() => setSubDivision(null)}>{division}</button>
           </>
         )}
         {subDivision && (
@@ -331,10 +357,11 @@ function HotspotsPage() {
           }
           return (
             <>
-              <div className="stats-grid">
-                <Stat label="Current Level" value={data.level} note="Click a row below to drill down" />
+              <div className="stats">
+                <Stat label="Current Level" value={data.level} note="Select a name below to drill down" />
                 <Stat label="Total Inspections" value={data.total_inspections} />
                 <Stat label="Total Assessment" value={fmtInr(data.total_assessment)} />
+                <Stat label="Groups Shown" value={data.items.length} />
               </div>
 
               <Panel title={`Breakdown by ${data.level}`}>
@@ -363,12 +390,20 @@ function HotspotsPage() {
                     </thead>
                     <tbody>
                       {data.items.map((item) => (
-                        <tr
-                          key={item.name}
-                          onClick={() => drillInto(data.level, item.name)}
-                          style={{ cursor: data.level !== "section" ? "pointer" : "default" }}
-                        >
-                          <td><strong>{item.name}</strong></td>
+                        <tr key={item.name}>
+                          <td>
+                            {data.level !== "section" ? (
+                              <button
+                                type="button"
+                                className="row-btn"
+                                onClick={() => drillInto(data.level, item.name)}
+                              >
+                                {item.name}
+                              </button>
+                            ) : (
+                              <strong>{item.name}</strong>
+                            )}
+                          </td>
                           <td>{item.inspection_count.toLocaleString()}</td>
                           <td>{fmtInr(item.total_assessment)}</td>
                           <td>{fmtInr(item.avg_assessment)}</td>
@@ -396,7 +431,7 @@ function CasesPage() {
   const [actionMsg, setActionMsg] = useState("");
 
   const groupsRes = useResource(
-    useCallback(() => api.casesGroupedBySection({ status: statusFilter }), [statusFilter]),
+    useCallback((signal) => api.casesGroupedBySection({ status: statusFilter }, signal), [statusFilter]),
   );
 
   async function handleTransition(caseId, nextStatus) {
@@ -417,12 +452,12 @@ function CasesPage() {
         title="Section-Grouped Inspection Queue"
         description="Status flow: Recommended → Supervisor Approved → Scheduled → Findings → Verified / Dismissed. No automatic penalties."
       >
-        <a className="btn" href={api.exportInspectionsCsvUrl({ status: statusFilter })}>
+        <a className="button secondary" href={api.exportInspectionsCsvUrl({ status: statusFilter })}>
           Export Inspections CSV
         </a>
       </PageHead>
 
-      <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
+      <div className="ps3-filters">
         <label>
           Status Filter:{" "}
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -433,7 +468,7 @@ function CasesPage() {
           </select>
         </label>
         <span>Active Role: <strong>{role}</strong></span>
-        {actionMsg && <span className="badge">{actionMsg}</span>}
+        {actionMsg && <span className="badge" role="status">{actionMsg}</span>}
       </div>
 
       <Resource resource={groupsRes} empty="No inspection queue items available yet.">
@@ -471,11 +506,21 @@ function CasesPage() {
                             <td>{c.verified_by || "Pending"}</td>
                             <td>
                               <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
-                                {nextOpts.map((nx) => (
-                                  <button key={nx} onClick={() => handleTransition(c.id, nx)}>
-                                    → {nx}
-                                  </button>
-                                ))}
+                                {nextOpts.map((nx) => {
+                                  const needsSupervisor = SUPERVISOR_ONLY_STATUSES.has(nx) && role !== "supervisor";
+                                  return (
+                                    <button
+                                      key={nx}
+                                      type="button"
+                                      className="button secondary"
+                                      disabled={needsSupervisor}
+                                      title={needsSupervisor ? "Switch Role to supervisor in the top bar to perform this action" : `Move case to ${nx}`}
+                                      onClick={() => handleTransition(c.id, nx)}
+                                    >
+                                      → {nx}
+                                    </button>
+                                  );
+                                })}
                                 {nextOpts.length === 0 && <span className="muted">Final</span>}
                               </div>
                             </td>
@@ -496,25 +541,46 @@ function CasesPage() {
 
 function PredictPage() {
   const [fInput, setFInput] = useState({ input_energy: 50000, month: "2026-06", circle: "Central", division: "Div-1" });
+  const [fLoading, setFLoading] = useState(false);
+  const [fError, setFError] = useState("");
   const [fResult, setFResult] = useState(null);
 
   const [iInput, setIInput] = useState({ circle: "Central", division: "Div-1", sub_division: "Sub-1", section: "Sec-A", inspection_date: "2026-06-15" });
+  const [iLoading, setILoading] = useState(false);
+  const [iError, setIError] = useState("");
   const [iResult, setIResult] = useState(null);
   const [aResult, setAResult] = useState(null);
 
   async function runFeederPredict(e) {
     e.preventDefault();
-    setFResult(await api.predictFeeder({ ...fInput, input_energy: Number(fInput.input_energy) }));
+    setFLoading(true);
+    setFError("");
+    try {
+      const res = await api.predictFeeder({ ...fInput, input_energy: Number(fInput.input_energy) });
+      setFResult(res);
+    } catch (err) {
+      setFError(err?.message || "Feeder prediction failed.");
+    } finally {
+      setFLoading(false);
+    }
   }
 
   async function runInspPredict(e) {
     e.preventDefault();
-    const [ir, asmt] = await Promise.all([
-      api.predictIrregularity(iInput),
-      api.predictAssessment(iInput),
-    ]);
-    setIResult(ir);
-    setAResult(asmt);
+    setILoading(true);
+    setIError("");
+    try {
+      const [ir, asmt] = await Promise.all([
+        api.predictIrregularity(iInput),
+        api.predictAssessment(iInput),
+      ]);
+      setIResult(ir);
+      setAResult(asmt);
+    } catch (err) {
+      setIError(err?.message || "Inspection prediction failed.");
+    } finally {
+      setILoading(false);
+    }
   }
 
   return (
@@ -526,31 +592,79 @@ function PredictPage() {
       />
 
       <Panel title="1. Unseen Feeder Billed Energy / Amount / Collected Amount">
-        <form onSubmit={runFeederPredict} style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "end" }}>
-          <label>Input Energy (kWh) <input type="number" value={fInput.input_energy} onChange={(e) => setFInput({ ...fInput, input_energy: e.target.value })} /></label>
+        <form onSubmit={runFeederPredict} className="ps3-form">
+          <label>Input Energy (kWh) <input type="number" min="0" value={fInput.input_energy} onChange={(e) => setFInput({ ...fInput, input_energy: e.target.value })} /></label>
           <label>Month <input value={fInput.month} onChange={(e) => setFInput({ ...fInput, month: e.target.value })} /></label>
           <label>Circle <input value={fInput.circle} onChange={(e) => setFInput({ ...fInput, circle: e.target.value })} /></label>
           <label>Division <input value={fInput.division} onChange={(e) => setFInput({ ...fInput, division: e.target.value })} /></label>
-          <button type="submit">Predict Feeder</button>
+          <button type="submit" className="button primary" disabled={fLoading}>
+            {fLoading ? "Predicting…" : "Predict Feeder"}
+          </button>
         </form>
-        {fResult && (
-          <pre style={{ marginTop: "0.75rem", overflowX: "auto" }}>{JSON.stringify(fResult, null, 2)}</pre>
+        {fError && <div className="error" role="alert" style={{ marginTop: "0.75rem" }}>{fError}</div>}
+        {fResult && fResult.status !== "ready" && (
+          <p className="notice" style={{ marginTop: "0.75rem" }}>{fResult.message}</p>
+        )}
+        {fResult && fResult.status === "ready" && (
+          <div className="ps3-card-grid">
+            <div className="ps3-mini-card">
+              <h3>Predicted Energy &amp; Revenue</h3>
+              <p><strong>Billed Energy:</strong> {Number(fResult.predictions?.billed_energy || 0).toLocaleString()} kWh</p>
+              <p><strong>Billed Amount:</strong> {fmtInr(fResult.predictions?.billed_amount)}</p>
+              <p><strong>Collected Amount:</strong> {fmtInr(fResult.predictions?.collected_amount)}</p>
+            </div>
+            <div className="ps3-mini-card">
+              <h3>Derived AT&amp;C Metrics</h3>
+              <p><strong>Billing Efficiency:</strong> {(Number(fResult.predictions?.billing_efficiency || 0) * 100).toFixed(2)}%</p>
+              <p><strong>Collection Efficiency:</strong> {(Number(fResult.predictions?.collection_efficiency || 0) * 100).toFixed(2)}%</p>
+              <p><strong>AT&amp;C Loss:</strong> {Number(fResult.predictions?.atc_loss_pct || 0).toFixed(2)}% ({fResult.predictions?.loss_band})</p>
+            </div>
+            <div className="ps3-mini-card">
+              <h3>Top-5 SHAP Drivers (Billed Energy)</h3>
+              <ShapList items={fResult.shap_top5?.billed_energy} />
+            </div>
+          </div>
         )}
       </Panel>
 
       <Panel title="2. Irregularity Category & Assessment Quantiles (P10 / P50 / P90)">
-        <form onSubmit={runInspPredict} style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "end" }}>
+        <form onSubmit={runInspPredict} className="ps3-form">
           <label>Circle <input value={iInput.circle} onChange={(e) => setIInput({ ...iInput, circle: e.target.value })} /></label>
           <label>Division <input value={iInput.division} onChange={(e) => setIInput({ ...iInput, division: e.target.value })} /></label>
           <label>Sub-division <input value={iInput.sub_division} onChange={(e) => setIInput({ ...iInput, sub_division: e.target.value })} /></label>
           <label>Section <input value={iInput.section} onChange={(e) => setIInput({ ...iInput, section: e.target.value })} /></label>
-          <label>Date <input value={iInput.inspection_date} onChange={(e) => setIInput({ ...iInput, inspection_date: e.target.value })} /></label>
-          <button type="submit">Predict Inspection</button>
+          <label>Date <input type="date" value={iInput.inspection_date} onChange={(e) => setIInput({ ...iInput, inspection_date: e.target.value })} /></label>
+          <button type="submit" className="button primary" disabled={iLoading}>
+            {iLoading ? "Predicting…" : "Predict Inspection"}
+          </button>
         </form>
-        {(iResult || aResult) && (
-          <pre style={{ marginTop: "0.75rem", overflowX: "auto" }}>
-            {JSON.stringify({ irregularity: iResult, assessment: aResult }, null, 2)}
-          </pre>
+        {iError && <div className="error" role="alert" style={{ marginTop: "0.75rem" }}>{iError}</div>}
+        {(iResult || aResult) && (iResult?.status !== "ready" || aResult?.status !== "ready") && (
+          <p className="notice" style={{ marginTop: "0.75rem" }}>{iResult?.message || aResult?.message}</p>
+        )}
+        {iResult?.status === "ready" && aResult?.status === "ready" && (
+          <div className="ps3-card-grid">
+            <div className="ps3-mini-card">
+              <h3>Irregularity Category</h3>
+              <p><strong>Predicted:</strong> {iResult.predicted_category} ({(Number(iResult.confidence || 0) * 100).toFixed(1)}%)</p>
+              <p className="muted" style={{ fontSize: "12px" }}>{iResult.framing_note}</p>
+              <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: "13px" }}>
+                {(iResult.top_categories || []).slice(0, 3).map((c) => (
+                  <li key={c.category}>{c.category}: {(c.probability * 100).toFixed(1)}%</li>
+                ))}
+              </ul>
+            </div>
+            <div className="ps3-mini-card">
+              <h3>Assessment Quantiles (INR)</h3>
+              <p><strong>P10 (Conservative):</strong> {fmtInr(aResult.assessment_p10_inr)}</p>
+              <p><strong>P50 (Median):</strong> {fmtInr(aResult.assessment_p50_inr)}</p>
+              <p><strong>P90 (Upper):</strong> {fmtInr(aResult.assessment_p90_inr)}</p>
+            </div>
+            <div className="ps3-mini-card">
+              <h3>Top-5 SHAP Drivers (Irregularity)</h3>
+              <ShapList items={iResult.shap_top5} />
+            </div>
+          </div>
         )}
       </Panel>
     </div>
@@ -558,14 +672,14 @@ function PredictPage() {
 }
 
 function EvaluationPage() {
-  const evalRes = useResource(useCallback(() => api.evaluation(), []));
+  const evalRes = useResource(useCallback((signal) => api.evaluation(signal), []));
 
   return (
     <div className="stack">
       <PageHead
         eyebrow="HONEST MODEL EVALUATION"
         title="70/15/15 Group-Split Model Evaluation"
-        description="Reads directly from /models/evaluation (eval_metrics.json). Zero hardcoded fallback benchmarks."
+        description="Live evaluation metrics from trained models on unseen 70/15/15 splits, compared against simple baselines."
       />
       <Resource resource={evalRes} allowEmpty>
         {(data) => {
@@ -576,18 +690,96 @@ function EvaluationPage() {
               </Panel>
             );
           }
+          const feederEntries = Object.entries(data.feeder_models || {});
+          const clf = data.inspection_models?.irregularity_classifier;
+          const asmt = data.inspection_models?.assessment_quantile_models;
+
           return (
             <div className="stack">
               <Panel title="Methodology">
                 <p>{data.methodology}</p>
                 <p className="muted">Generated at: {data.generated_at}</p>
               </Panel>
-              <Panel title="Feeder Models vs Baselines (Val & Test)">
-                <pre style={{ overflowX: "auto" }}>{JSON.stringify(data.feeder_models, null, 2)}</pre>
+
+              <Panel title="Feeder Models vs Train-Mean Baselines (Test Split)">
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Target</th>
+                        <th>Test MAE</th>
+                        <th>Test RMSE</th>
+                        <th>Test R²</th>
+                        <th>Test WAPE</th>
+                        <th>Baseline Test WAPE</th>
+                        <th>Top SHAP Driver</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {feederEntries.map(([name, m]) => (
+                        <tr key={name}>
+                          <td><strong>{name}</strong></td>
+                          <td>{Number(m.test?.mae || 0).toLocaleString()}</td>
+                          <td>{Number(m.test?.rmse || 0).toLocaleString()}</td>
+                          <td>{m.test?.r2}</td>
+                          <td>{m.test?.wape}</td>
+                          <td>{m.baseline?.test?.wape}</td>
+                          <td>{m.shap_top5?.[0]?.feature || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </Panel>
-              <Panel title="Irregularity Classifier & Assessment Quantile Models">
-                <pre style={{ overflowX: "auto" }}>{JSON.stringify(data.inspection_models, null, 2)}</pre>
-              </Panel>
+
+              {clf && (
+                <Panel title="Irregularity Classifier (Conditional on Inspection)">
+                  <p className="muted">{clf.framing}</p>
+                  <div className="stats">
+                    <Stat label="Val Macro-F1" value={clf.val?.macro_f1} />
+                    <Stat label="Test Macro-F1" value={clf.test?.macro_f1} />
+                    <Stat label="Val Top-3 Recall" value={clf.val?.top3_recall} />
+                    <Stat label="Test Top-3 Recall" value={clf.test?.top3_recall} />
+                  </div>
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Category</th>
+                          <th>Precision</th>
+                          <th>Recall</th>
+                          <th>F1</th>
+                          <th>Test Support</th>
+                          <th>Support Flag</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(clf.per_class_test || []).map((row) => (
+                          <tr key={row.category}>
+                            <td><strong>{row.category}</strong></td>
+                            <td>{row.precision}</td>
+                            <td>{row.recall}</td>
+                            <td>{row.f1}</td>
+                            <td>{row.support}</td>
+                            <td>{row.low_support_flag ? <Badge>Low Support</Badge> : "OK"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Panel>
+              )}
+
+              {asmt && (
+                <Panel title="Assessment Quantile Models (P50 vs Train-Median Baseline)">
+                  <div className="stats">
+                    <Stat label="Test P50 MAE" value={fmtInr(asmt.test_p50?.mae)} />
+                    <Stat label="Baseline MAE" value={fmtInr(asmt.baseline?.test?.mae)} note={asmt.baseline?.name} />
+                    <Stat label="Test P50 WAPE" value={asmt.test_p50?.wape} />
+                    <Stat label="Test P50 R²" value={asmt.test_p50?.r2} />
+                  </div>
+                </Panel>
+              )}
             </div>
           );
         }}
@@ -597,7 +789,7 @@ function EvaluationPage() {
 }
 
 function QualityPage() {
-  const qRes = useResource(useCallback(() => api.dataQuality(), []));
+  const qRes = useResource(useCallback((signal) => api.dataQuality(signal), []));
   return (
     <div className="stack">
       <PageHead
